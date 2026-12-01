@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int              @id @default(autoincrement()) @db.UnsignedInt
+  name          String           @db.VarChar(100)
+  email         String           @unique @db.VarChar(150)
+  passwordHash  String           @default("") @map("password_hash") @db.VarChar(255)
+  role          users_role       @default(Mekanik)
+  status        users_status     @default(Aktif)
+  lastActive    DateTime?        @map("last_active")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  serviceRecords ServiceRecord[] @relation("RecordedBy")
+
+  @@map("users")
+}
+
+model Motorcycle {
+  id              Int                        @id @default(autoincrement()) @db.UnsignedInt
+  plateNumber     String                     @unique @map("plate_number") @db.VarChar(15)
+  name            String                     @db.VarChar(100)
+  brand           String                     @default("Honda") @db.VarChar(50)
+  year            Int                        @default(2024) @db.UnsignedSmallInt
+  odometer        Int                        @default(0) @db.UnsignedInt
+  unitStatus      motorcycles_unit_status     @default(Aktif) @map("unit_status")
+  assignedArea    String                     @default("Operasional Pusat") @map("assigned_area") @db.VarChar(100)
+  lastServiceDate DateTime?                  @map("last_service_date") @db.Date
+  nextServiceDate DateTime?                  @map("next_service_date") @db.Date
+  serviceStatus   motorcycles_service_status @default(Aman) @map("service_status")
+  createdAt       DateTime                   @default(now()) @map("created_at")
+  updatedAt       DateTime                   @updatedAt @map("updated_at")
+
+  serviceRecords  ServiceRecord[]
+
+  @@index([unitStatus], map: "idx_unit_status")
+  @@index([serviceStatus], map: "idx_service_status")
+  @@index([nextServiceDate], map: "idx_next_service")
+  @@map("motorcycles")
+}
+
+model ServiceType {
+  id           Int                  @id @default(autoincrement()) @db.UnsignedInt
+  code         String               @unique @db.VarChar(20)
+  name         String               @db.VarChar(100)
+  intervalKm   Int                  @default(2000) @map("interval_km") @db.UnsignedInt
+  intervalDays Int                  @default(60) @map("interval_days") @db.UnsignedInt
+  defaultCost  Int                  @default(0) @map("default_cost") @db.UnsignedInt
+  description  String?              @db.Text
+  status       service_types_status @default(Aktif)
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  serviceRecords ServiceRecord[]
+
+  @@index([status], map: "idx_status")
+  @@map("service_types")
+}
+
+model ServiceRecord {
+  id               Int                      @id @default(autoincrement()) @db.UnsignedInt
+  recordNumber     String                   @unique @map("record_number") @db.VarChar(30)
+  motorcycleId     Int                      @map("motorcycle_id") @db.UnsignedInt
+  serviceTypeId    Int                      @map("service_type_id") @db.UnsignedInt
+  serviceDate      DateTime                 @map("service_date") @db.Date
+  odometer         Int                      @default(0) @db.UnsignedInt
+  mechanic         String                   @default("") @db.VarChar(100)
+  workshop         String                   @default("Bengkel Internal GARASI44") @db.VarChar(150)
+  cost             Int                      @default(0) @db.UnsignedInt
+  status           service_records_status   @default(Proses)
+  description      String?                  @db.Text
+  nextScheduleDate DateTime?                @map("next_schedule_date") @db.Date
+  recordedBy       Int?                     @map("recorded_by") @db.UnsignedInt
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+
+  motorcycle       Motorcycle               @relation(fields: [motorcycleId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  serviceType      ServiceType              @relation(fields: [serviceTypeId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  recorder         User?                    @relation("RecordedBy", fields: [recordedBy], references: [id], onUpdate: Cascade, onDelete: SetNull)
+
+  @@index([motorcycleId], map: "idx_motorcycle")
+  @@index([serviceTypeId], map: "idx_service_type")
+  @@index([serviceDate], map: "idx_service_date")
+  @@index([status], map: "idx_status_sr")
+  @@map("service_records")
+}
+
+model AppSettings {
+  id                 Int      @id @default(autoincrement()) @db.UnsignedInt
+  appName            String   @default("GARASI44") @map("app_name") @db.VarChar(50)
+  orgName            String   @default("Operasional Armada GARASI44") @map("org_name") @db.VarChar(150)
+  defaultIntervalKm  Int      @default(2500) @map("default_interval_km") @db.UnsignedInt
+  defaultIntervalDays Int     @default(60) @map("default_interval_days") @db.UnsignedInt
+  reminderLeadDays   Int      @default(7) @map("reminder_lead_days") @db.UnsignedInt
+  alertsEnabled      Boolean  @default(true) @map("alerts_enabled")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+enum users_role {
+  Super_Admin       @map("Super Admin")
+  Admin_Operasional @map("Admin Operasional")
+  Mekanik
+}
+
+enum users_status {
+  Aktif
+  Nonaktif
+}
+
+enum motorcycles_unit_status {
+  Aktif
+  Tidak_Aktif @map("Tidak Aktif")
+}
+
+enum motorcycles_service_status {
+  Aman
+  Segera_Servis @map("Segera Servis")
+  Terlambat
+}
+
+enum service_types_status {
+  Aktif
+  Nonaktif
+}
+
+enum service_records_status {
+  Selesai
+  Proses
+  Menunggu_Sparepart @map("Menunggu Sparepart")
+}
