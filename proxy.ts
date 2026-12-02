@@ -6,6 +6,17 @@ import {
   verifySessionToken,
 } from '@/lib/authToken';
 
+function buildRedirectUrl(request: NextRequest, targetPath: string): URL {
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const forwardedProto =
+    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
+
+  if (forwardedHost) {
+    return new URL(targetPath, `${forwardedProto}://${forwardedHost}`);
+  }
+  return new URL(targetPath, request.url);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -26,15 +37,14 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === '/login') {
     if (session) {
-      return NextResponse.redirect(new URL('/', request.url));
+      return NextResponse.redirect(buildRedirectUrl(request, '/'));
     }
     return NextResponse.next();
   }
 
   if (!session) {
-    const loginUrl = new URL('/login', request.url);
+    const loginUrl = buildRedirectUrl(request, '/login');
     if (token) {
-      // Had a cookie before, meaning session expired due to idle/expiry
       loginUrl.searchParams.set('reason', 'timeout');
     }
     if (pathname !== '/') {
@@ -55,7 +65,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!canAccessPath(session.role, pathname)) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(buildRedirectUrl(request, '/'));
   }
 
   // Sliding session: refresh lastActivity when user navigates pages
